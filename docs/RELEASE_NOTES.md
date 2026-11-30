@@ -5,8 +5,10 @@ Repository: https://github.com/Varda144/hermes-bot
 
 ## CI builds
 
-- First successful v2 build: run `46361056336` — https://github.com/Varda144/hermes-bot/actions/runs/46361056336
-- Artifact: `hermes-bot-debug` → `app-debug.apk`
+- Final v2.0.0 build: run `46361449356` — https://github.com/Varda144/hermes-bot/actions/runs/46361449356
+- Earlier successful v2 build: run `46361056336` — https://github.com/Varda144/hermes-bot/actions/runs/46361056336
+- Artifact: `hermes-bot-debug` → `app-debug.apk` (REA verified: `ai.hermes.bot` v2.0.0, versionCode 2,
+  minSdk 24, targetSdk 35; permissions INTERNET, RECORD_AUDIO, POST_NOTIFICATIONS)
 - Two earlier runs failed on Kotlin compile errors and were fixed in subsequent commits:
   `46360618812` (Notification import / KeyPair certificate), `46360845458` (bridge Context).
 
@@ -48,5 +50,6 @@ Repository: https://github.com/Varda144/hermes-bot
 
 ## Device delivery
 
-- v2 APK uploaded to `/storage/emulated/0/MT2/mcp/HermesBot-v2-debug.apk`
-  (SHA-256 `b207cfe380089b9f2995a31935c3b2fbd427b4bf17b9788d8dd055b1c7a597ce`).
+- Final v2.0.0 APK uploaded to `/storage/emulated/0/MT2/mcp/HermesBot-v2.0.0-debug.apk`
+  (SHA-256 `13ad1c2334057968561f7f2e3528b206c5fdba9650fad066871f8954824e1412`).
+- Earlier v2 preview at `/storage/emulated/0/MT2/mcp/HermesBot-v2-debug.apk`.
