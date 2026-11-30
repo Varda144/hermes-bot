@@ -1,99 +1,83 @@
-# Hermes Bot (Android)
+# Hermes Bot — Android client for Hermes Agent
 
-A lightweight, installable Android chat client for a local **Hermes** agent. It is a
-from-scratch Kotlin + WebView app (package `ai.hermes.bot`) — the original Grok Bot
-APK is **not** patched or bundled. The UI is plain HTML/CSS/JS in `app/src/main/assets/`,
-so there are no npm dependencies and no build-time secrets.
+A lightweight, dependency-free Android app that connects to a Hermes Gateway running in Termux
+Ubuntu. The UI is HTML/CSS/JS in `app/src/main/assets/`, hosted by a native Kotlin `Activity` that
+provides networking, streaming, secure storage, speech and file access.
 
-## What it does
+## Current feature set (v2)
 
-- **Chat** — multiple local sessions, message bubbles, typewriter-style rendering of
-  the agent reply, clear chat, send button.
-- **Bots** — create/edit/delete bots with a name and system prompt, choose an active bot.
-- **Routines** — local CRUD list with a **Run** button that sends the routine prompt as a
-  chat message.
-- **Memories** — local key/value notes CRUD.
-- **Settings** — Base URL, API key, model name, and a **Test connection** button.
-- Dark, responsive, Grok-like theme with a five-tab bottom bar.
+- **Chat**: real SSE streaming from `POST /v1/chat/completions` (with non-streaming fallback),
+  Markdown + fenced code with lightweight syntax highlighting, message edit/regenerate/stop/branch,
+  reactions, copy/share, conversation search, attachments and a send queue.
+- **Agents**: multiple profiles with system prompts, clone/switch/activate, status and local
+  activity view; local group conversations using one configured model (clearly labelled).
+- **Voice**: Android speech recognition (STT), text-to-speech (TTS), hands-free toggle, voice
+  session history. Requires microphone permission; degrades gracefully if unavailable.
+- **Skills / tools**: real `GET /v1/skills` and `GET /v1/toolsets`; local enable/disable; tool
+  history; approval UI only for real run ids from `POST /v1/runs`.
+- **Memory**: local key/value notes with search, edit, delete and change history; explicit
+  "export to a Hermes session" via `POST /api/sessions` (not a true memory sync).
+- **Automation**: `GET/POST /api/jobs` where available; local routines that run only while the
+  app is open; execution status, enable/disable and failure history.
+- **Browser / workspace / terminal**: real run/event views from `GET /v1/runs` and
+  `/v1/runs/{id}/events`; file picking and preview; stop via `POST /v1/runs/{id}/stop`. No arbitrary
+  shell execution from the phone.
+- **Canvas / media**: local text workspace with export/share; media history only from real
+  provider URLs. No fake generation.
+- **Settings**: gateway URL, model, streaming toggle, theme (dark/light), notifications, privacy,
+  JSON config export/import, connection test; API key stored with Android Keystore.
 
-All app data (sessions, bots, routines, memories, settings) is stored in the WebView's
-`localStorage` on the phone. **No API key is stored in this repository.**
+## Hermes Gateway setup (host / Termux Ubuntu)
 
-## 1. Enable the Hermes API server
+1. Enable the OpenAI-compatible API server in `~/.hermes/.env`:
 
-On the machine running Hermes, start its OpenAI-compatible API server and note:
+   ```dotenv
+   API_SERVER_ENABLED=true
+   API_SERVER_KEY=<generate with: openssl rand -hex 32>
+   API_SERVER_HOST=0.0.0.0
+   API_SERVER_PORT=8642
+   ```
 
-- its LAN IP (example: `10.103.186.248`)
-- its port (example: `8642`)
-- `API_SERVER_KEY`
+2. Restart and verify:
 
-The client calls:
+   ```sh
+   hermes gateway restart
+   curl -s http://127.0.0.1:8642/health
+   ```
 
-```
-POST http://<host>:<port>/v1/chat/completions
-Authorization: Bearer <API_SERVER_KEY>
-Content-Type: application/json
+3. Bind only to a trusted LAN interface or firewall port 8642. The API grants host-user tool access.
 
-{"model":"hermes-agent","messages":[{"role":"user","content":"..."}],"stream":false}
-```
+## Build
 
-The phone and the host must be on the same Wi-Fi/LAN, and the server must bind to a
-LAN address (not only `127.0.0.1`). Allow the port through the host firewall.
+GitHub Actions (`.github/workflows/build.yml`) builds a debug APK on push/manual dispatch:
 
-## 2. Build the APK with GitHub Actions
+- JDK 17 (Temurin), Gradle 8.7, Android SDK preinstalled on `ubuntu-latest`
+- `gradle assembleDebug --no-daemon`
+- artifact: `hermes-bot-debug` containing `app-debug.apk`
 
-1. Push this directory to a GitHub repository.
-2. Go to **Actions → Build Hermes Bot APK → Run workflow** (the workflow also runs on
-   every push).
-3. The job checks out the code, installs JDK 17 (Temurin) and Gradle 8.7, uses the
-   preinstalled Android SDK, and runs `gradle assembleDebug --no-daemon`.
-4. Download the `hermes-bot-debug` artifact and unzip it to get `app-debug.apk`.
+Download with:
 
-No signing keys or secrets are required; the output is a debug-signed APK.
-
-## 3. Install and configure
-
-1. Copy `app-debug.apk` to the phone and open it (enable *Install unknown apps* for the
-   file manager/browser you use).
-2. Open **Hermes Bot → Settings** and set:
-   - **Base URL**: `http://10.103.186.248:8642/v1` (adjust host/port to your setup)
-   - **API key**: your `API_SERVER_KEY` (sent as `Authorization: Bearer …`)
-   - **Model**: `hermes-agent` (or whatever model id Hermes expects)
-3. Tap **Test connection**. On success it shows the round-trip time; on failure it shows
-   a readable error with a hint (wrong key, wrong URL, network unreachable, etc.).
-4. Go to **Chat**, tap **New chat**, and start typing.
-
-The app permits cleartext HTTP to LAN ranges (`10.0.0.0/8`, `192.168.0.0/16`,
-`172.16.0.0/12`, `127.0.0.1`). For production, put Hermes behind HTTPS and point the
-Base URL at the secure endpoint; cleartext credentials travel unencrypted over Wi-Fi.
-
-## Project layout
-
-```
-android-app/
-├── .github/workflows/build.yml   # CI build + artifact upload
-├── build.gradle                  # root Gradle config (AGP 8.6.1)
-├── settings.gradle
-├── gradle.properties
-└── app/
-    ├── build.gradle              # applicationId ai.hermes.bot, minSdk 24, targetSdk 35
-    ├── proguard-rules.pro
-    └── src/main/
-        ├── AndroidManifest.xml   # INTERNET, cleartext, network security config
-        ├── java/ai/hermes/bot/MainActivity.kt  # WebView + HermesBridge
-        ├── res/                  # theme, network security config, launcher icon
-        └── assets/
-            ├── index.html
-            ├── app.css
-            └── app.js
+```sh
+gh run list
+gh run download <RUN_ID> -n hermes-bot-debug
 ```
 
-## Implementation notes
+Install the debug APK on the phone (allow "unknown sources"). In the app, open **Settings**, set
+Base URL to `http://<host-ip>:8642/v1`, paste the API key, choose the model, and run **Test connection**.
 
-- `HermesBridge.request(method, url, headersJson, body, callbackId)` uses
-  `HttpURLConnection` **synchronously on a background thread** and calls back
-  `window.HermesCallback(callbackId, ok, responseText, statusCode)` on the UI thread.
-- The API is non-streaming (`stream:false`); the UI animates the returned text with a
-  typewriter effect to feel like streaming.
-- Errors are surfaced in the chat as clearly-labelled error bubbles (no silent failures).
-- Android hardware Back is forwarded to the in-app navigation stack; modals close first.
+## Security notes
+
+- No credentials are compiled into the app or committed to the repository.
+- `android:allowBackup="false"` prevents the key from leaving the device via backup.
+- Cleartext HTTP is restricted to private LAN ranges; use HTTPS for remote gateways.
+- The API key is encrypted with an Android Keystore RSA key where available.
+
+## Limitations
+
+- No Compose / AndroidX dependencies: the WebView architecture was preserved for a 4 GB device and
+  fast CI builds.
+- Runs and jobs require the Gateway API server to expose those routes; unsupported capabilities show
+  explicit empty/error states rather than simulated data.
+- Local group conversations use a single Hermes model, not multiple backend agents.
+- "Automation" schedules run only while the app process is alive.
+- Media generation is only shown when a connected provider is configured on the host.
