@@ -43,6 +43,14 @@
   }
 
   var settings = Object.assign({}, DEFAULT_SETTINGS, read(K.settings, {}) || {});
+  // One-time migration from the legacy WebView setting into Android Keystore.
+  var legacyApiKey = String(settings.apiKey || '');
+  delete settings.apiKey;
+  if (legacyApiKey && window.HermesBridge && window.HermesBridge.saveApiKey) {
+    try {
+      if (window.HermesBridge.saveApiKey(legacyApiKey)) write(K.settings, settings);
+    } catch (e) { /* keep the app usable; user can re-enter the key in Settings */ }
+  }
   var sessions = read(K.sessions, []) || [];
   var bots = read(K.bots, null);
   var routines = read(K.routines, []) || [];
@@ -238,9 +246,7 @@
       return Promise.resolve({ ok: false, error: 'Base URL is empty. Set it in Settings.' });
     }
     var headers = { 'Content-Type': 'application/json' };
-    if (settings.apiKey && String(settings.apiKey).trim()) {
-      headers.Authorization = 'Bearer ' + String(settings.apiKey).trim();
-    }
+    // The native bridge attaches the encrypted-at-rest bearer token.
     return bridgeRequest('POST', url, JSON.stringify(headers), JSON.stringify(payload))
       .then(function (res) {
         if (!res.ok) {
@@ -990,9 +996,15 @@
     var key = $('setApiKey');
     var model = $('setModel');
     if (base && key && model) {
+      var enteredKey = key.value.trim();
+      if (enteredKey && window.HermesBridge && window.HermesBridge.saveApiKey) {
+        if (!window.HermesBridge.saveApiKey(enteredKey)) {
+          toast('Could not save API key securely');
+          return settings;
+        }
+      }
       settings = {
         baseUrl: base.value.trim(),
-        apiKey: key.value.trim(),
         model: model.value.trim() || 'hermes-agent'
       };
       write(K.settings, settings);
@@ -1054,8 +1066,9 @@
     var key = el('input', 'input');
     key.id = 'setApiKey';
     key.type = 'password';
-    key.value = settings.apiKey || '';
-    key.placeholder = 'API_SERVER_KEY';
+    key.value = '';
+    key.placeholder = 'Enter a new key to replace the saved key';
+    key.autocomplete = 'new-password';
     key.autocomplete = 'off';
     keyLabel.appendChild(key);
     form.appendChild(keyLabel);
@@ -1084,9 +1097,26 @@
     actions.appendChild(test);
     form.appendChild(actions);
 
+    var keyStatus = el('p', 'hint',
+      window.HermesBridge && window.HermesBridge.hasApiKey && window.HermesBridge.hasApiKey()
+        ? 'An API key is saved in Android Keystore. Leave this field blank to keep it.'
+        : 'No API key saved. Enter one above if your Hermes server requires it.');
+    form.appendChild(keyStatus);
+
+    var clearKey = el('button', 'btn small danger', 'Clear saved API key');
+    clearKey.type = 'button';
+    clearKey.addEventListener('click', function () {
+      if (window.HermesBridge && window.HermesBridge.clearApiKey) {
+        window.HermesBridge.clearApiKey();
+        toast('Saved API key cleared');
+        renderSettings();
+      }
+    });
+    form.appendChild(clearKey);
+
     form.appendChild(el('p', 'hint',
       'Requests will be sent to ' + completionUrl() +
-      '. The key stays in this app on your phone; it is sent as an Authorization header only.'));
+      '. The bearer token is stored encrypted by Android Keystore and attached by the native network bridge.'));
 
     var result = el('div', 'test-result');
     result.id = 'testResult';
