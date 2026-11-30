@@ -346,8 +346,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 )
             }
             val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                Notification.Builder(this, CHANNEL_ID)
-            else @Suppress("DEPRECATION") Notification.Builder(this)
+                Notification.Builder(this@MainActivity, CHANNEL_ID)
+            else @Suppress("DEPRECATION") Notification.Builder(this@MainActivity)
             val notification = builder.setContentTitle(title).setContentText(text)
                 .setSmallIcon(android.R.drawable.stat_notify_chat).setAutoCancel(true).build()
             manager.notify(System.currentTimeMillis().toInt(), notification)
