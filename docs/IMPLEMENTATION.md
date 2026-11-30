@@ -64,10 +64,13 @@ Gateway was restarted and verified:
   from the runner image, `gradle assembleDebug --no-daemon`, artifact `hermes-bot-debug`.
 - Output: `app-debug.apk` (debug-signed, installable with "unknown sources" enabled).
 
-**Status:** workflow push is pending a GitHub token with `workflow` scope. The token currently has
-`repo`, `read:org`, `gist` only, so GitHub rejects pushing `.github/workflows/*`. Once a token with
-`workflow` scope is available (`gh auth refresh -s workflow`, or a PAT with `repo` + `workflow`),
-push and run the workflow, then download the artifact.
+**Status:** completed. A PAT with `workflow` scope was supplied by the user, `gh auth login
+--with-token` + `gh auth setup-git` were used, and the workflow was pushed. Actions run
+`46355197354` finished successfully in 1m3s; artifact `hermes-bot-debug` was downloaded as
+`app-debug.apk` (825,377 bytes, SHA-256
+`945765bf16f44beecff241be65d885d061316d545af6b3774f051c033e29e82a`). REA verified the built
+APK as `ai.hermes.bot` v1.0, minSdk 24, targetSdk 35. Security note: the PAT now replaces the
+previous `gh` OAuth token in `~/.config/gh/hosts.yml`; rotate/revoke it when done.
 
 ## Delivery to device
 
@@ -87,8 +90,9 @@ inside MT home only, so the APK must be written there.
 
 - [ ] REA analysis documents complete (`REA_ANALYSIS.md`, `FEATURE_INVENTORY.md`, `WORKFLOWS.md`)
 - [ ] Hermes API server enabled and reachable on LAN
-- [ ] GitHub repo created and source pushed
-- [ ] Workflow file pushed once token has `workflow` scope
-- [ ] Actions run succeeded; APK artifact downloaded
-- [ ] APK uploaded to MT home via MCP
+- [x] GitHub repo created and source pushed
+- [x] Workflow file pushed with `workflow`-scoped token
+- [x] Actions run succeeded; APK artifact downloaded
+- [x] APK uploaded to MT home via MCP (`/storage/emulated/0/MT2/mcp/HermesBot-debug.apk`)
 - [ ] On-device install + Settings connection test performed by user
+- [ ] Host model provider (Gemini 404) fixed so replies are generated
