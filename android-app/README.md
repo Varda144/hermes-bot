@@ -5,25 +5,32 @@ from-scratch Kotlin + WebView app (package `ai.hermes.bot`) — the original Gro
 APK is **not** patched or bundled. The UI is plain HTML/CSS/JS in `app/src/main/assets/`,
 so there are no npm dependencies and no build-time secrets.
 
-## What it does
+## Current implementation
 
 - **Chat** — multiple local sessions, message bubbles, typewriter-style rendering of
   the agent reply, clear chat, send button.
-- **Bots** — create/edit/delete bots with a name and system prompt, choose an active bot.
-- **Routines** — local CRUD list with a **Run** button that sends the routine prompt as a
-  chat message.
-- **Memories** — local key/value notes CRUD.
-- **Settings** — Base URL, API key, model name, and a **Test connection** button.
-- Dark, responsive, Grok-like theme with a five-tab bottom bar.
+- **Bots** — create/edit/delete local profiles with a name and system prompt.
+- **Routines** — local saved prompts; Run sends the prompt as a chat message. This is
+  not a background scheduler.
+- **Memories** — local key/value notes, not synchronized with Hermes persistent memory.
+- **Settings** — Base URL, API key, model name, and a connection test.
+- Dark, responsive Grok-inspired theme with a five-tab bottom bar.
 
-All app data (sessions, bots, routines, memories, settings) is stored in the WebView's
-`localStorage` on the phone. **No API key is stored in this repository.**
+**Known limitations:** Chat currently uses `stream:false`; the typewriter effect is a
+client-side animation, not actual token streaming. Settings and API credentials currently
+use WebView `localStorage`. Voice, server-backed routines, server memory sync, tool
+approvals, MCP management, browser controls, Canvas and media generation are not yet
+implemented. See the [feature expansion roadmap](../docs/FEATURE_EXPANSION_ROADMAP.md)
+for the staged plan and acceptance criteria.
+
+All app data (sessions, bots, routines, memories, settings) is currently stored in the
+WebView's `localStorage` on the phone. **No API key is stored in this repository.**
 
 ## 1. Enable the Hermes API server
 
 On the machine running Hermes, start its OpenAI-compatible API server and note:
 
-- its LAN IP (example: `10.103.186.248`)
+- its reachable LAN IP or hostname
 - its port (example: `8642`)
 - `API_SERVER_KEY`
 
@@ -42,12 +49,11 @@ LAN address (not only `127.0.0.1`). Allow the port through the host firewall.
 
 ## 2. Build the APK with GitHub Actions
 
-1. Push this directory to a GitHub repository.
-2. Go to **Actions → Build Hermes Bot APK → Run workflow** (the workflow also runs on
+1. Open **Actions → Build Hermes Bot APK → Run workflow** (the workflow also runs on
    every push).
-3. The job checks out the code, installs JDK 17 (Temurin) and Gradle 8.7, uses the
+2. The job checks out the code, installs JDK 17 (Temurin) and Gradle 8.7, uses the
    preinstalled Android SDK, and runs `gradle assembleDebug --no-daemon`.
-4. Download the `hermes-bot-debug` artifact and unzip it to get `app-debug.apk`.
+3. Download the `hermes-bot-debug` artifact and unzip it to get `app-debug.apk`.
 
 No signing keys or secrets are required; the output is a debug-signed APK.
 
@@ -56,32 +62,32 @@ No signing keys or secrets are required; the output is a debug-signed APK.
 1. Copy `app-debug.apk` to the phone and open it (enable *Install unknown apps* for the
    file manager/browser you use).
 2. Open **Hermes Bot → Settings** and set:
-   - **Base URL**: `http://10.103.186.248:8642/v1` (adjust host/port to your setup)
+   - **Base URL**: `http://<your-hermes-host>:8642/v1` (adjust host/port to your setup)
    - **API key**: your `API_SERVER_KEY` (sent as `Authorization: Bearer …`)
    - **Model**: `hermes-agent` (or whatever model id Hermes expects)
 3. Tap **Test connection**. On success it shows the round-trip time; on failure it shows
    a readable error with a hint (wrong key, wrong URL, network unreachable, etc.).
 4. Go to **Chat**, tap **New chat**, and start typing.
 
-The app permits cleartext HTTP to LAN ranges (`10.0.0.0/8`, `192.168.0.0/16`,
-`172.16.0.0/12`, `127.0.0.1`). For production, put Hermes behind HTTPS and point the
-Base URL at the secure endpoint; cleartext credentials travel unencrypted over Wi-Fi.
+The app currently permits cleartext HTTP according to its network security configuration.
+For production, use HTTPS or a trusted private network. Bearer credentials sent over
+unencrypted HTTP can be observed by other devices on the network.
 
 ## Project layout
 
 ```
 android-app/
 ├── .github/workflows/build.yml   # CI build + artifact upload
-├── build.gradle                  # root Gradle config (AGP 8.6.1)
+├── build.gradle                  # root Gradle config
 ├── settings.gradle
 ├── gradle.properties
 └── app/
     ├── build.gradle              # applicationId ai.hermes.bot, minSdk 24, targetSdk 35
     ├── proguard-rules.pro
     └── src/main/
-        ├── AndroidManifest.xml   # INTERNET, cleartext, network security config
+        ├── AndroidManifest.xml
         ├── java/ai/hermes/bot/MainActivity.kt  # WebView + HermesBridge
-        ├── res/                  # theme, network security config, launcher icon
+        ├── res/
         └── assets/
             ├── index.html
             ├── app.css
@@ -91,9 +97,12 @@ android-app/
 ## Implementation notes
 
 - `HermesBridge.request(method, url, headersJson, body, callbackId)` uses
-  `HttpURLConnection` **synchronously on a background thread** and calls back
+  `HttpURLConnection` on a background executor and calls back
   `window.HermesCallback(callbackId, ok, responseText, statusCode)` on the UI thread.
-- The API is non-streaming (`stream:false`); the UI animates the returned text with a
-  typewriter effect to feel like streaming.
-- Errors are surfaced in the chat as clearly-labelled error bubbles (no silent failures).
+- The current API request is non-streaming (`stream:false`).
+- Errors are surfaced in the chat as clearly-labelled error bubbles.
 - Android hardware Back is forwarded to the in-app navigation stack; modals close first.
+
+## Development roadmap
+
+See [docs/FEATURE_EXPANSION_ROADMAP.md](../docs/FEATURE_EXPANSION_ROADMAP.md).
