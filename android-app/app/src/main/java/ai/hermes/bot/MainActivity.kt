@@ -3,6 +3,9 @@ package ai.hermes.bot
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.os.Bundle
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import android.util.Log
 import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
@@ -11,6 +14,11 @@ import android.webkit.WebViewClient
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import java.util.Locale
 import java.util.concurrent.Executors
 
@@ -23,6 +31,7 @@ class MainActivity : Activity() {
 
     private lateinit var webView: WebView
     private val httpExecutor = Executors.newFixedThreadPool(4)
+    private val apiKeyStore by lazy { ApiKeyStore(this) }
 
     /** Number of JS screens on the stack; JS keeps it in sync so Back exits at root. */
     @Volatile
@@ -73,6 +82,18 @@ class MainActivity : Activity() {
             stackDepth = if (depth > 0) depth else 1
         }
 
+        /** Store the API key encrypted with an Android Keystore AES-GCM key. */
+        @JavascriptInterface
+        fun saveApiKey(value: String): Boolean = apiKeyStore.save(value)
+
+        @JavascriptInterface
+        fun clearApiKey() {
+            apiKeyStore.clear()
+        }
+
+        @JavascriptInterface
+        fun hasApiKey(): Boolean = apiKeyStore.hasKey()
+
         /**
          * Perform an HTTP request synchronously on a background thread.
          *
@@ -109,6 +130,13 @@ class MainActivity : Activity() {
                     while (keys.hasNext()) {
                         val name = keys.next()
                         connection.setRequestProperty(name, headers.getString(name))
+                    }
+                    // Attach credentials natively; the WebView never needs to read the secret.
+                    if (!headers.has("Authorization")) {
+                        val apiKey = apiKeyStore.read()
+                        if (apiKey.isNotBlank()) {
+                            connection.setRequestProperty("Authorization", "Bearer $apiKey")
+                        }
                     }
 
                     if (body.isNotEmpty() && verb != "GET" && verb != "HEAD") {
@@ -148,5 +176,81 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+}
+
+
+/**
+ * Small encrypted preference store for the Hermes bearer token.
+ * The AES key is generated and retained by Android Keystore; only IV and
+ * ciphertext are written to app-private SharedPreferences.
+ */
+private class ApiKeyStore(context: android.content.Context) {
+    private val prefs = context.getSharedPreferences("hermes_secure_store", android.content.Context.MODE_PRIVATE)
+    private val alias = "hermes_bot_api_key_v1"
+
+    @Synchronized
+    fun save(value: String): Boolean {
+        return try {
+            if (value.isBlank()) {
+                clear()
+                true
+            } else {
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+                val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+                prefs.edit()
+                    .putString("api_key_iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+                    .putString("api_key_ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+                    .commit()
+            }
+        } catch (e: Exception) {
+            Log.e("ApiKeyStore", "Could not securely store API key", e)
+            false
+        }
+    }
+
+    @Synchronized
+    fun read(): String {
+        return try {
+            val ivText = prefs.getString("api_key_iv", null) ?: return ""
+            val cipherText = prefs.getString("api_key_ciphertext", null) ?: return ""
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                getOrCreateKey(),
+                GCMParameterSpec(128, Base64.decode(ivText, Base64.NO_WRAP))
+            )
+            String(cipher.doFinal(Base64.decode(cipherText, Base64.NO_WRAP)), Charsets.UTF_8)
+        } catch (e: Exception) {
+            Log.w("ApiKeyStore", "Could not decrypt stored API key", e)
+            ""
+        }
+    }
+
+    fun hasKey(): Boolean = prefs.contains("api_key_ciphertext")
+
+    @Synchronized
+    fun clear() {
+        prefs.edit().remove("api_key_iv").remove("api_key_ciphertext").apply()
+    }
+
+    private fun getOrCreateKey(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existing = keyStore.getKey(alias, null) as? SecretKey
+        if (existing != null) return existing
+
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                alias,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
     }
 }
