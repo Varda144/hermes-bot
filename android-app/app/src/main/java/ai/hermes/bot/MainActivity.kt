@@ -3,6 +3,7 @@ package ai.hermes.bot
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ClipData
@@ -146,7 +147,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val gen = KeyPairGenerator.getInstance(android.security.keystore.KeyProperties.KEY_ALGORITHM_RSA, "AndroidKeyStore")
         gen.initialize(spec)
         val pair = gen.generateKeyPair()
-        ks.setKeyEntry(alias, pair.private, null, arrayOf(pair.certificate))
+        ks.setKeyEntry(alias, pair.private, null, arrayOf(ks.getCertificate(alias)))
         return pair
     }
 
