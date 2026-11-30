@@ -1,6 +1,6 @@
 /*
  * Hermes Bot -- all UI logic. No libraries, no network fetch (HTTP goes through
- * the native HermesBridge), all persistent state in localStorage.
+ * the native HermesBridge); non-secret UI state is stored in localStorage.
  */
 (function () {
   'use strict';
@@ -18,7 +18,7 @@
   };
 
   var DEFAULT_SETTINGS = {
-    baseUrl: 'http://10.103.186.248:8642/v1',
+    baseUrl: '',
     apiKey: '',
     model: 'hermes-agent'
   };
