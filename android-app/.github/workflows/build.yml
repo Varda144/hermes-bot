@@ -1,0 +1,70 @@
+name: Build Hermes Bot APK
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Repo root may be either My-Bot or My-Bot/hermes-clone; find the app.
+      - name: Locate android-app directory
+        shell: bash
+        run: |
+          if [ -f hermes-clone/android-app/build.gradle ]; then
+            PROJECT_DIR="hermes-clone/android-app"
+          elif [ -f android-app/build.gradle ]; then
+            PROJECT_DIR="android-app"
+          elif [ -f build.gradle ]; then
+            PROJECT_DIR="."
+          else
+            echo "::error::Could not locate android-app/build.gradle" >&2
+            exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Using project directory: $PROJECT_DIR"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download and install Gradle 8.7
+        shell: bash
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/gradle-8.7-bin.zip" \
+            https://services.gradle.org/distributions/gradle-8.7-bin.zip
+          unzip -q "$RUNNER_TEMP/gradle-8.7-bin.zip" -d "$RUNNER_TEMP/gradle"
+          "$RUNNER_TEMP/gradle/gradle-8.7/bin/gradle" --version
+          echo "$RUNNER_TEMP/gradle/gradle-8.7/bin" >> "$GITHUB_PATH"
+
+      - name: Configure Android SDK
+        shell: bash
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" >> "$GITHUB_ENV"
+
+      - name: Write local.properties
+        shell: bash
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+      - name: Build debug APK
+        shell: bash
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hermes-bot-debug
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

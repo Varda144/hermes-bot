@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <title>Hermes Bot</title>
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <button type="button" id="backBtn" class="icon-btn" aria-label="Back" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+      </button>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">&#10022;</div>
+        <div class="brand-copy">
+          <div class="brand-title">Hermes Bot</div>
+          <div id="topSubtitle" class="brand-subtitle">Local agent</div>
+        </div>
+      </div>
+      <button type="button" id="headerAction" class="icon-btn" aria-label="New chat">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      </button>
+    </header>
+
+    <main id="main">
+      <section class="screen" id="screen-chats" aria-label="Chats"></section>
+      <section class="screen" id="screen-chat" aria-label="Chat"></section>
+      <section class="screen" id="screen-bots" aria-label="Bots"></section>
+      <section class="screen" id="screen-routines" aria-label="Routines"></section>
+      <section class="screen" id="screen-memories" aria-label="Memories"></section>
+      <section class="screen" id="screen-settings" aria-label="Settings"></section>
+    </main>
+
+    <nav id="tabbar" aria-label="Main navigation">
+      <button type="button" class="tab active" data-tab="chats">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5z" /></svg>
+        <span>Chat</span>
+      </button>
+      <button type="button" class="tab" data-tab="bots">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3" /><path d="M12 4v4M9.5 14h.01M14.5 14h.01M9 17h6" /></svg>
+        <span>Bots</span>
+      </button>
+      <button type="button" class="tab" data-tab="routines">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></svg>
+        <span>Routines</span>
+      </button>
+      <button type="button" class="tab" data-tab="memories">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z" /><path d="M8 4v16M11 9h5M11 13h5" /></svg>
+        <span>Memories</span>
+      </button>
+      <button type="button" class="tab" data-tab="settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></svg>
+        <span>Settings</span>
+      </button>
+    </nav>
+
+    <div id="modalRoot" class="modal-root" hidden></div>
+    <div id="toastRoot" class="toast-root" aria-live="polite"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

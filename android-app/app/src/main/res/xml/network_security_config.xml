@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cleartext (http://) is needed to talk to a Hermes agent running on the local LAN.
+  The base config permits cleartext so any user-configured LAN address works; the
+  explicit domain rules document/allow the common private ranges. Never put a real
+  API key in this repository; it is entered in the app's Settings screen.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">10.0.0.0/8</domain>
+        <domain includeSubdomains="true">192.168.0.0/16</domain>
+        <domain includeSubdomains="true">172.16.0.0/12</domain>
+        <domain includeSubdomains="true">127.0.0.1</domain>
+        <domain>localhost</domain>
+    </domain-config>
+</network-security-config>

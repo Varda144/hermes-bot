@@ -1,0 +1,19 @@
+# Large analysis artifacts and credentials — never committed
+Grok Bot_1.27.0.apks
+*.apks
+*.apk
+*.jar
+extracted/
+js/
+tools/
+hermes_api_key.txt
+
+# Build outputs
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+
+__pycache__/
+*.pyc

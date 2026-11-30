@@ -1,0 +1,18 @@
+// Top-level build file.
+// Gradle 8.7 + Android Gradle Plugin 8.6.1 + Kotlin 1.9.24 (JDK 17).
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.6.1'
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24'
+    }
+}
+
+// Dependency repositories are declared centrally in settings.gradle.
+
+tasks.register('clean', Delete) {
+    delete rootProject.buildDir
+}
